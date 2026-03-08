@@ -1,23 +1,19 @@
-1) Message flow explanation
+## 1. Message flow explanation
 
-1. Order Created: The Order Service receives a request, creates a unique correlationId, and sends the order to the orders.exchange.
+The system processes orders through an event-driven architecture using the following steps:
 
-2.Broadcast: Because the exchange is a fanout type, RabbitMQ automatically sends a copy of the order to three different queues: payments, inventory, and notifications.
-
-3.Processing: Each service (Payment, Inventory, Notification) picks up its copy of the message and tries to process it.
-
-4.Handling Errors:
-
-4.1 If a service fails, the message is not lost. It goes into a Retry Queue for 1 second.
-
-4.2 The service tries again. It has a total of 3 attempts.
-
-5. Dead Letter (DLQ): If the message fails all 3 times, it is moved to the orders.dlq (Dead Letter Queue) so a human can check what went wrong.
-
-6. No Duplicates: The Notification Service checks a file called processed-ids.json. If it sees the same correlationId again, it skips it to avoid sending double notifications.
+1.  **Order Created**: The `Order Service` receives an HTTP request, generates a unique `correlationId`, and publishes the order to the `orders.exchange`.
+2.  **Broadcast**: Since the exchange is a **fanout** type, RabbitMQ automatically routes a copy of the order to three independent queues: `payments.queue`, `inventory.queue`, and `notifications.queue`.
+3.  **Processing**: Each consumer service (Payment, Inventory, and Notification) receives its copy and begins processing.
+4.  **Handling Errors**:
+    * If processing fails, the message is sent to a **Retry Queue** with a 1-second delay.
+    * The service retries the message for a total of **3 attempts**.
+5.  **Dead Letter (DLQ)**: If a message fails all 3 attempts, it is moved to the `orders.dlq` (Dead Letter Queue) for manual inspection and troubleshooting.
+6.  **No Duplicates**: The `Notification Service` implements idempotency by checking `processed-ids.json`. If a `correlationId` is already present, the service skips processing to avoid duplicate notifications.
 
 
-2) EAI Pattern Mapping
+
+## 2. EAI Pattern Mapping
 
 | Pattern | Where Applied | Explanation |
 | :--- | :--- | :--- |
